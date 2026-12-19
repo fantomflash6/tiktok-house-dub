@@ -1,0 +1,23 @@
+[
+  {
+    "number": 1,
+    "title": "Вот и пришельцы",
+    "youtubeId": "dQw4w9WgXcQ",
+    "duration": "24:10",
+    "addedAt": "2026-12-18"
+  },
+  {
+    "number": 2,
+    "title": "Спор с привидением",
+    "youtubeId": "9bZkp7q19f0",
+    "duration": "23:48",
+    "addedAt": "2026-12-18"
+  },
+  {
+    "number": 3,
+    "title": "Кошмарная ночь в больнице",
+    "youtubeId": "kJQP7kiw5Fk",
+    "duration": "24:02",
+    "addedAt": "2026-12-18"
+  }
+]

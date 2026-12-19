@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AniDub — каталог аниме-переозвучек</title>
+  <meta name="description" content="Каталог фанатских переозвучек аниме: выбирайте тайтл и серию и смотрите прямо на сайте.">
+  <meta name="theme-color" content="#0b0c14">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="catalog">
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="logo" href="index.html" aria-label="AniDub — на главную">
+        <span class="logo__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>
+        </span>
+        <span class="logo__text">Ani<em>Dub</em></span>
+      </a>
+      <span class="site-header__note">фанатская переозвучка</span>
+    </div>
+  </header>
+
+  <main class="container page">
+
+    <section class="hero">
+      <h1 class="hero__title">Каталог <span class="grad-text">переозвучек</span></h1>
+      <p class="hero__subtitle">Выбирайте тайтл и серию — и приятного просмотра. Видео хранится на YouTube, а здесь удобная витрина.</p>
+    </section>
+
+    <!-- Панель поиска и сортировки. Показывается после загрузки данных. -->
+    <section class="toolbar" id="catalog-toolbar" hidden>
+      <label class="search">
+        <span class="search__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <input id="search-input" class="search__input" type="search" placeholder="Поиск по названию..." autocomplete="off" aria-label="Поиск по названию">
+      </label>
+      <label class="sort">
+        <span class="sort__label">Сортировка</span>
+        <select id="sort-select" class="sort__select">
+          <option value="new">Сначала новые</option>
+          <option value="alpha">По алфавиту</option>
+        </select>
+      </label>
+    </section>
+
+    <p class="catalog-status" id="catalog-status" aria-live="polite"></p>
+
+    <!-- Сюда JS рисует сетку карточек (или сообщение об ошибке / пустом каталоге) -->
+    <section class="anime-grid" id="anime-grid" aria-live="polite"></section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <span>AniDub — любительская переозвучка. Права на оригинальные произведения принадлежат их авторам.</span>
+    </div>
+  </footer>
+
+  <script src="js/app.js" defer></script>
+</body>
+</html>
