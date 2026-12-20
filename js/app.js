@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AniDub — общая логика сайта (без сборщиков и библиотек)
+   Tik Tok House — общая логика сайта (без сборщиков и библиотек)
    Работает на двух страницах:
      • index.html  (body[data-page="catalog"]) — каталог тайтлов;
      • anime.html  (body[data-page="anime"])   — страница тайтла с плеером.
@@ -12,7 +12,7 @@
 (function () {
   "use strict";
 
-  var SITE_NAME = "AniDub";
+  var SITE_NAME = "Tik Tok House";
   var DATA_URL = "data/anime.json";          // список тайтлов
   var EPISODES_DIR = "data/episodes/";       // папка с файлами серий
 
@@ -700,7 +700,7 @@
           episodesFileOk = true; // файла нет — серий ноль, это не ошибка
         } else {
           episodesBroken = true;
-          console.warn("AniDub: не удалось загрузить серии —", err);
+          console.warn("Tik Tok House: не удалось загрузить серии —", err);
         }
       }
 
