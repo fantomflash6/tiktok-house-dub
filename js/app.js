@@ -57,6 +57,9 @@
     return many;
   }
 
+  function progress(a,n) {
+    return a.totalEpisodes && a.totalEpisodes >= n ? n + ' из ' + a.totalEpisodes + ' ' + plural(a.totalEpisodes,'серии','серий','серий') : n ? episodesLabel(n) : 'Серий пока нет';
+  }
   function episodesLabel(n) {
     return n + " " + plural(n, "серия", "серии", "серий");
   }
@@ -129,6 +132,8 @@
       genres: Array.isArray(item.genres)
         ? item.genres.map(function (g) { return safeText(g).trim(); }).filter(Boolean)
         : [],
+      totalEpisodes: Number(item.totalEpisodes),
+      manualCount: Number.isInteger(item.manualCount) && item.manualCount>=0 ? item.manualCount : null,
       episodeCount: Number.isFinite(countNum) ? Math.max(0, Math.floor(countNum)) : 0,
       addedAt: safeText(item.addedAt).trim() // необязательное поле для сортировки «сначала новые»
     };
@@ -155,7 +160,7 @@
         return {
           number: Number(e.number),
           title: safeText(e.title).trim(),
-          youtubeId: safeText(e.youtubeId).trim(),
+          youtubeId: extractYouTubeId(e.youtubeId) || extractYouTubeId(e.url),
           duration: safeText(e.duration).trim(),
           addedAt: safeText(e.addedAt).trim()
         };
@@ -163,7 +168,7 @@
       .sort(function (a, b) { return a.number - b.number; })
       .filter(function (e) {
         // защита от дублей с одинаковым номером серии
-        if (seen[e.number]) return false;
+        if (!e.youtubeId || !Number.isInteger(e.number) || e.number<1 || seen[e.number]) return false;
         seen[e.number] = true;
         return true;
       });
@@ -249,6 +254,13 @@
           throw new LoadError("format", "файл data/anime.json должен начинаться с [ и заканчиваться ] — это массив тайтлов");
         }
         all = normalizeAnimeList(data);
+        await Promise.all(all.map(async function(a){
+          if(a.manualCount !== null){a.episodeCount=a.manualCount;return;}
+          try {
+            var rows=await fetchJSON(EPISODES_DIR+encodeURIComponent(a.slug)+'.json');
+            if(Array.isArray(rows)) a.episodeCount=normalizeEpisodes(rows).length;
+          } catch(err){if(err.code==='not-found') a.episodeCount=0;}
+        }));
         grid.setAttribute("aria-busy", "false");
 
         if (all.length === 0) {
@@ -356,7 +368,7 @@
 
       var meta = el("div", "card__meta");
       var eps = el("span", "card__eps" + (a.episodeCount > 0 ? "" : " is-empty"),
-        a.episodeCount > 0 ? episodesLabel(a.episodeCount) : "серий пока нет");
+        progress(a,a.episodeCount));
       meta.appendChild(eps);
       if (a.year) meta.appendChild(el("span", "card__year", String(a.year)));
       body.appendChild(meta);
@@ -504,7 +516,7 @@
       var kind = statusKind(a.status);
       if (a.status) chips.appendChild(el("span", "chip chip--status" + (kind ? " is-" + kind : ""), a.status));
       if (a.year) chips.appendChild(el("span", "chip", String(a.year)));
-      chips.appendChild(el("span", "chip", headerCount > 0 ? episodesLabel(headerCount) : "серий пока нет"));
+      chips.appendChild(el("span", "chip", progress(a,headerCount)));
       a.genres.forEach(function (g) { chips.appendChild(el("span", "chip chip--genre", g)); });
 
       var desc = byId("anime-description");
