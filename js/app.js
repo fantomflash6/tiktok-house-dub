@@ -160,7 +160,7 @@
         return {
           number: Number(e.number),
           title: safeText(e.title).trim(),
-          vk: vkVideo(e.url),
+          ru: rutube(e.url), mp4: mp4(e.url), vk: vkVideo(e.url),
           youtubeId: extractYouTubeId(e.url) || extractYouTubeId(e.youtubeId),
           duration: safeText(e.duration).trim(),
           addedAt: safeText(e.addedAt).trim()
@@ -169,7 +169,7 @@
       .sort(function (a, b) { return a.number - b.number; })
       .filter(function (e) {
         // защита от дублей с одинаковым номером серии
-        if ((!e.youtubeId && !e.vk) || !Number.isInteger(e.number) || e.number<1 || seen[e.number]) return false;
+        if ((!e.youtubeId && !e.vk && !e.ru && !e.mp4) || !Number.isInteger(e.number) || e.number<1 || seen[e.number]) return false;
         seen[e.number] = true;
         return true;
       });
@@ -388,18 +388,30 @@
   // Достаём ID видео из чего угодно: чистый ID, watch?v=..., youtu.be/...,
   // shorts/..., embed/..., live/...
 
-function vkVideo(s){
- try{
-  const u=new URL(String(s).trim().replace(/&amp;/g,'&'));
-  if(!['http:','https:'].includes(u.protocol)||!['vk.com','vk.ru','vkvideo.ru'].includes(u.hostname.replace(/^(www|m)\./,'')))return null;
-  const q=u.searchParams, ext=u.pathname==='/video_ext.php';
-  const v=ext?'video'+q.get('oid')+'_'+q.get('id'):(q.get('z')||u.pathname);
-  const m=v.match(/^\/?video(-?\d+)_(\d+)(?:[/?#]|$)/);if(!m)return null;
-  const p=new URLSearchParams({oid:m[1],id:m[2],autoplay:'1'});
-  if(q.get('hash'))p.set('hash',q.get('hash'));
-  return {embed:'https://vkvideo.ru/video_ext.php?'+p, link:u.href};
- }catch{return null}
-}
+function rutube(value){try{
+ let s=String(value).trim().replace(/&amp;/gi,'&');
+ if(/^<iframe\s/i.test(s)){let match=s.match(/\ssrc\s*=\s*(["'])(.*?)\1/i);if(!match)return null;s=match[2]}
+ const u=new URL(s.startsWith('//')?'https:'+s:s);
+ if(!/^https?:$/.test(u.protocol)||!['rutube.ru','www.rutube.ru','m.rutube.ru'].includes(u.hostname)||u.username||u.password||u.port)return null;
+ const m=u.pathname.match(/^\/(video(?:\/private)?|play\/embed|shorts)\/([a-z0-9_-]{6,80})\/?$/i);if(!m)return null;
+ const key=u.searchParams.get('p');if(m[1]==='video/private'&&!key)return null;
+ const extra=key?'?p='+encodeURIComponent(key):'';
+ return {embed:'https://rutube.ru/play/embed/'+m[2]+extra,link:'https://rutube.ru/'+m[1]+'/'+m[2]+'/'+extra};
+}catch{return null}}
+function mp4(s){try{const u=new URL(s);return u.protocol==='https:'&&/\.mp4$/i.test(u.pathname)?u.href:''}catch{return ''}}
+function vkVideo(input){try{
+ let s=String(input||'').trim();
+ if(/^<iframe\s/i.test(s)){const m=s.match(/\ssrc\s*=\s*(["'])(.*?)\1/i);if(!m)return null;s=m[2]}
+ s=s.replace(/&(?:amp|#38|#x26);/gi,'&');
+ const u=new URL(s.startsWith('//')?'https:'+s:s),host=u.hostname.replace(/^(www|m)\./,'');
+ if(!['vk.com','vk.ru','vkvideo.ru'].includes(host)||!/^https?:$/.test(u.protocol)||u.port||u.username||u.password)return null;
+ u.protocol='https:';const q=u.searchParams,ext=u.pathname==='/video_ext.php';
+ const m=(ext?'video'+q.get('oid')+'_'+q.get('id'):q.get('z')||u.pathname).match(/^\/?video(-?\d+)_(\d+)(?:[/?#]|$)/);if(!m)return null;
+ const link='https://vkvideo.ru/video'+m[1]+'_'+m[2];
+ if(ext)return {embed:u.href,link,official:true};
+ const params=new URLSearchParams({oid:m[1],id:m[2]});if(q.get('hash'))params.set('hash',q.get('hash'));
+ return {embed:'https://vkvideo.ru/video_ext.php?'+params,link:u.href,official:false};
+}catch{return null}}
   function extractYouTubeId(value) {
     var s = safeText(value).trim();
     if (!s) return "";
@@ -548,8 +560,27 @@ function vkVideo(s){
 
     // Заглушка-«обложка» с кнопкой Play. Видео (iframe) НЕ создаётся,
     // пока зритель не нажмёт — это и есть ленивая загрузка.
+    let dispose=()=>{};
+    function localPlayer(ep){
+      const video=el('video'), tools=el('div'), note=el('span'),key='tth:'+anime.slug+':'+ep.number;
+      video.playsInline=true;video.controls=true;video.style.cssText='position:absolute;inset:0;width:100%;height:100%;background:black;object-fit:contain';
+      video.setAttribute('aria-label','Серия '+ep.number);stage.classList.add('is-playing');stage.append(video);
+      tools.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0;font-size:14px';stage.after(tools);
+      tools.append(el('strong','','TTH ▶'));
+      function button(label,fn){const b=el('button','',label);b.type='button';b.style.cssText='border:1px solid #ffffff30;color:white;background:#29263d;border-radius:10px;padding:8px 12px;cursor:pointer';b.onclick=fn;tools.append(b)}
+      for(const n of [-10,10])button(n<0?'−10 с':'+10 с',()=>{if(video.readyState)video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+n))});
+      const speed=el('select');speed.setAttribute('aria-label','Скорость');speed.style.cssText='color:white;background:#29263d;padding:8px;border-radius:10px';for(const x of [.5,.75,1,1.25,1.5,1.75,2])speed.add(new Option(x+'×',x,false,x===1));speed.onchange=()=>video.playbackRate=+speed.value;tools.append(speed);
+      const auto=el('input'),label=el('label');auto.type='checkbox';label.append(auto,' Следующая автоматически');tools.append(label,note);try{auto.checked=localStorage.tthAuto==='1'}catch{}auto.onchange=()=>{try{localStorage.tthAuto=auto.checked?'1':'0'}catch{}};
+      function save(){try{if(video.ended)localStorage.removeItem(key);else if(video.readyState&&video.currentTime>0)localStorage.setItem(key,String(video.currentTime))}catch{}}
+      video.onloadedmetadata=()=>{try{const at=Number(localStorage.getItem(key));if(at>3&&at<video.duration-4)video.currentTime=at}catch{}};
+      video.onpause=save;window.addEventListener('pagehide',save);const tick=setInterval(save,5000);
+      video.onended=()=>{save();if(auto.checked)goRelative(1)};
+      video.onerror=()=>note.textContent='Не удалось открыть MP4. Проверьте доступ к файлу и формат видео.';
+      dispose=()=>{save();clearInterval(tick);window.removeEventListener('pagehide',save);video.onpause=video.onended=video.onerror=video.onloadedmetadata=null;video.pause();video.removeAttribute('src');video.load();tools.remove();dispose=()=>{}};
+      video.src=ep.mp4;video.play().catch(e=>{if(e.name==='NotAllowedError')note.textContent='Нажмите ▶ для запуска'});
+    }
     function showFacade(ep) {
-      clear(stage);
+      dispose();clear(stage);
       stage.classList.remove("is-playing");
 
       var facade = el("button", "player-facade");
@@ -575,10 +606,11 @@ function vkVideo(s){
 
     // Создаёт iframe YouTube или VK Видео и запускает видео
     function loadVideo(ep) {
-      clear(stage);
+      dispose();clear(stage);
+      if(ep.mp4)return localPlayer(ep);
       var id = extractYouTubeId(ep.youtubeId);
 
-      if (!id && !ep.vk) {
+      if (!id && !ep.vk && !ep.ru) {
         stage.classList.remove("is-playing");
         var box = el("div", "player-message");
         var icon = el("span", "player-message__icon");
@@ -594,7 +626,7 @@ function vkVideo(s){
 
       var iframe = document.createElement("iframe");
       iframe.className = "player-iframe";
-      iframe.src = ep.vk ? ep.vk.embed : "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) +
+      iframe.src = ep.ru ? ep.ru.embed : ep.vk ? ep.vk.embed : "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) +
         "?autoplay=1&rel=0&modestbranding=1";
       iframe.title = "Видео: серия " + ep.number + (ep.title ? " — " + ep.title : "");
       iframe.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share");
@@ -610,7 +642,7 @@ function vkVideo(s){
       prevBtn.disabled = true;
       nextBtn.disabled = true;
       nowTitleEl.textContent = "Серий пока нет";
-      clear(stage);
+      dispose();clear(stage);
       stage.classList.remove("is-playing");
       var box = el("div", "player-message");
       box.innerHTML = ICONS.tv +
@@ -663,8 +695,8 @@ function vkVideo(s){
 
       var sourceLink=byId('source-link');
       if(!sourceLink){sourceLink=el('a');sourceLink.id='source-link';sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';sourceLink.style.cssText='display:inline-block;margin:8px 0;color:inherit;text-decoration:underline';stage.after(sourceLink)}
-      sourceLink.href=ep.vk?ep.vk.link:'https://youtu.be/'+ep.youtubeId;
-      sourceLink.textContent=ep.vk?'Открыть в VK Видео ↗':'Открыть на YouTube ↗';
+      sourceLink.style.display=ep.mp4?'none':'inline-block';sourceLink.href=ep.ru?ep.ru.link:ep.vk?ep.vk.link:'https://youtu.be/'+ep.youtubeId;
+      sourceLink.textContent=ep.ru?'Открыть на RUTUBE ↗':ep.vk?'Открыть в VK Видео ↗':'Открыть на YouTube ↗';
       nowTitleEl.textContent = "Серия " + ep.number +
         (ep.title ? " — " + ep.title : "") +
         (ep.duration ? " · " + ep.duration : "");
@@ -809,7 +841,7 @@ function vkVideo(s){
     document.addEventListener("keydown", function (e) {
       if (contentEl.hidden || episodes.length === 0) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      var t = e.target;
+      var t = e.target;if(t&&t.tagName==='VIDEO')return;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if (e.key === "ArrowLeft") {
         if (currentIndex > 0) { e.preventDefault(); goRelative(-1); }
